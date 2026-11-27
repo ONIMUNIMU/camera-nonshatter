@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>消音カメラ</title>
+<style>
+:root{--acc:#ffd23f;--rec:#ff3b30;--ink:#fff;--dim:rgba(255,255,255,.62);--glass:rgba(20,20,20,.55)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;overflow:hidden;background:#000}
+video#v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+video#v.mirror{transform:scaleX(-1)}
+#grid{position:absolute;inset:0;pointer-events:none;display:none;
+ background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(66.66% + .5px),transparent 0),
+ linear-gradient(0deg,transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(66.66% + .5px),transparent 0)}
+#grid.on{display:block}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.go{animation:fl .22s ease-out}
+@keyframes fl{0%{opacity:.75}100%{opacity:0}}
+#top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(#000a,transparent)}
+.pill{display:flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:99px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;white-space:nowrap}
+.pill.on{background:var(--acc);color:#111}
+.pill svg{width:16px;height:16px;flex:none}
+#mute{background:rgba(255,210,63,.18);color:var(--acc)}
+#timer{display:none;font-variant-numeric:tabular-nums;background:var(--rec);color:#fff;font-weight:700}
+#timer.on{display:flex}
+#timer i{width:8px;height:8px;border-radius:50%;background:#fff;animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:0}}
+#zoomwrap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:6px}
+#zoomwrap.on{display:flex}
+#zoomwrap button{width:38px;height:38px;border-radius:50%;background:var(--glass);font-size:12px;font-weight:700}
+#zoomwrap button.on{color:var(--acc)}
+#msg{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px}
+#msg.on{display:grid}
+#msg div{max-width:340px}
+#msg h1{font-size:22px;margin-bottom:10px}
+#msg p{color:var(--dim);margin-bottom:18px}
+#msg button{background:var(--acc);color:#111;font-weight:700;min-height:48px;padding:0 26px;border-radius:99px}
+#bar{padding:12px 18px calc(env(safe-area-inset-bottom) + 16px);background:#000}
+#modes{display:flex;justify-content:center;gap:22px;margin-bottom:14px;font-size:14px;letter-spacing:.04em}
+#modes button{color:var(--dim);min-height:32px;padding:0 4px;font-weight:600}
+#modes button.on{color:var(--acc)}
+#ctrl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#thumb{justify-self:start;width:52px;height:52px;border-radius:10px;overflow:hidden;background:#222;border:2px solid #fff3;position:relative}
+#thumb img,#thumb video{width:100%;height:100%;object-fit:cover;display:block}
+#thumb b{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--acc);color:#111;font-size:11px;display:none;place-items:center}
+#thumb b.on{display:grid}
+#shoot{width:78px;height:78px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center;transition:transform .1s}
+#shoot:active{transform:scale(.93)}
+#shoot span{width:62px;height:62px;border-radius:50%;background:#fff;transition:all .2s}
+#shoot.video span{background:var(--rec)}
+#shoot.rec span{width:28px;height:28px;border-radius:7px}
+#flip{justify-self:end;width:52px;height:52px;border-radius:50%;background:#222;display:grid;place-items:center}
+#flip svg{width:26px;height:26px}
+#flip:disabled,#thumb:disabled{opacity:.35}
+/* gallery */
+#gal{position:fixed;inset:0;background:#0b0b0b;display:none;flex-direction:column;z-index:5}
+#gal.on{display:flex}
+#gtop{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;border-bottom:1px solid #fff1}
+#gtop h2{font-size:17px}
+#gtop button{min-height:40px;padding:0 10px;color:var(--acc);font-weight:600}
+#view{flex:1;display:grid;place-items:center;overflow:hidden;padding:10px;min-height:0}
+#view img,#view video{max-width:100%;max-height:100%;border-radius:6px;background:#000}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;scroll-snap-type:x mandatory}
+#strip button{flex:none;width:58px;height:58px;border-radius:8px;overflow:hidden;border:2px solid transparent;scroll-snap-align:center;position:relative}
+#strip button.on{border-color:var(--acc)}
+#strip img,#strip video{width:100%;height:100%;object-fit:cover;display:block}
+#strip em{position:absolute;bottom:2px;right:3px;font-style:normal;font-size:10px;background:#000a;padding:0 3px;border-radius:3px}
+#gact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 14px calc(env(safe-area-inset-bottom) + 14px)}
+#gact button,#gact a{display:grid;place-items:center;min-height:48px;border-radius:12px;background:#1c1c1c;font-weight:600;color:#fff;text-decoration:none;font-size:14px}
+#gact .pri{background:var(--acc);color:#111}
+#gnote{color:var(--dim);font-size:12px;text-align:center;padding:0 16px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;white-space:nowrap}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#flash.go{animation:none}#shoot span{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <video id="v" playsinline muted autoplay></video>
+    <div id="grid"></div>
+    <div id="flash"></div>
+    <div id="top">
+      <span class="pill" id="mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m23 9-6 6M17 9l6 6"/></svg>無音</span>
+      <span class="pill" id="timer"><i></i><span id="tt">00:00</span></span>
+      <span style="display:flex;gap:6px">
+        <button class="pill" id="micBtn" aria-pressed="false" hidden>音声なし</button>
+        <button class="pill" id="gridBtn" aria-pressed="false">グリッド</button>
+      </span>
+    </div>
+    <div id="zoomwrap"></div>
+    <div id="msg" class="on"><div>
+      <h1>消音カメラ</h1>
+      <p id="msgTxt">シャッター音も録画開始音も鳴らないカメラです。<br>下のボタンでカメラを起動してください。</p>
+      <button id="startBtn">カメラを起動</button>
+    </div></div>
+  </div>
+  <div id="bar">
+    <div id="modes" role="tablist">
+      <button id="mPhoto" class="on" role="tab">写真</button>
+      <button id="mVideo" role="tab">ビデオ</button>
+    </div>
+    <div id="ctrl">
+      <button id="thumb" aria-label="撮影した写真・動画" disabled><b id="cnt"></b></button>
+      <button id="shoot" aria-label="撮影"><span></span></button>
+      <button id="flip" aria-label="カメラ切替"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M15.5 12.5A3.5 3.5 0 0 0 9 11m-.5 3A3.5 3.5 0 0 0 15 15"/><path d="M9 9v2h2M15 17v-2h-2"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<div id="gal">
+  <div id="gtop"><button id="gClose">‹ 戻る</button><h2 id="gTitle">撮影データ</h2><button id="gDel">削除</button></div>
+  <div id="view"></div>
+  <div id="strip"></div>
+  <p id="gnote">保存しないと、ページを閉じた時に消えます。</p>
+  <div id="gact">
+    <button id="gShare" class="pri">保存・共有</button>
+    <a id="gDown" href="#" download>ダウンロード</a>
+    <button id="gAll">すべて保存</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const v=$('v'),shoot=$('shoot'),flash=$('flash');
+let stream=null,facing='environment',mode='photo',mic=false,grid=false;
+let rec=null,chunks=[],recStart=0,tick=null,micStream=null;
+const items=[];let cur=-1;
+let zoomCap=null;
+
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1600)};
+const pad=n=>String(n).padStart(2,'0');
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`};
+
+function showMsg(t,btn){$('msgTxt').innerHTML=t;$('startBtn').textContent=btn||'カメラを起動';$('msg').classList.add('on')}
+
+async function start(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    showMsg(window.isSecureContext?'このブラウザはカメラに対応していません。':'カメラは https:// のページでのみ使えます。<br>ファイルを直接開くのではなく、Webに置いて開いてください。','再試行');return}
+  stop();
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:3840},height:{ideal:2160}}});
+  }catch(e){
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing}})}
+    catch(e2){showMsg('カメラを使えませんでした。<br>ブラウザの設定でカメラを許可してください。<br><small>('+(e2.name||'エラー')+')</small>','再試行');return}
+  }
+  v.srcObject=stream;
+  v.classList.toggle('mirror',facing==='user');
+  try{await v.play()}catch(e){}
+  $('msg').classList.remove('on');
+  setupZoom();
+}
+function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+
+function setupZoom(){
+  const w=$('zoomwrap');w.innerHTML='';w.classList.remove('on');zoomCap=null;
+  const tr=stream&&stream.getVideoTracks()[0];
+  if(!tr||!tr.getCapabilities)return;
+  const c=tr.getCapabilities();
+  if(!c.zoom||c.zoom.max<=c.zoom.min)return;
+  zoomCap=c.zoom;
+  const lv=[c.zoom.min,2,5,10].filter((z,i)=>i===0||(z>c.zoom.min&&z<=c.zoom.max));
+  w.innerHTML=lv.map((z,i)=>`<button data-z="${z}" class="${i?'':'on'}">${i?z:'1'}x</button>`).join('');
+  w.classList.add('on');
+}
+$('zoomwrap').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b||!stream)return;
+  try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{zoom:+b.dataset.z}]});
+    [...$('zoomwrap').children].forEach(x=>x.classList.toggle('on',x===b))}catch(err){toast('ズームできません')}
+});
+
+function takePhoto(){
+  if(!stream||!v.videoWidth)return;
+  const c=document.createElement('canvas');
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  const g=c.getContext('2d');
+  if(facing==='user'){g.translate(c.width,0);g.scale(-1,1)}
+  g.drawImage(v,0,0,c.width,c.height);
+  flash.classList.remove('go');void flash.offsetWidth;flash.classList.add('go');
+  if(navigator.vibrate)navigator.vibrate(15);
+  c.toBlob(b=>{if(b)add(b,'photo','jpg')},'image/jpeg',0.95);
+}
+
+function pickMime(){
+  const list=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  for(const m of list){try{if(MediaRecorder.isTypeSupported(m))return m}catch(e){}}
+  return '';
+}
+async function startRec(){
+  if(!stream)return;
+  if(typeof MediaRecorder==='undefined'){toast('このブラウザは録画に非対応です');return}
+  const tracks=[...stream.getVideoTracks()];
+  if(mic){
+    try{micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});tracks.push(...micStream.getAudioTracks())}
+    catch(e){toast('マイクが使えないため音声なしで録画します')}
+  }
+  const ms=new MediaStream(tracks),mime=pickMime();
+  try{rec=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:8e6}:undefined)}
+  catch(e){rec=new MediaRecorder(ms)}
+  chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{
+    const type=rec.mimeType||mime||'video/webm';
+    const b=new Blob(chunks,{type:type.split(';')[0]});
+    add(b,'video',type.includes('mp4')?'mp4':'webm');
+    if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}
+    rec=null;
+  };
+  rec.start(1000);
+  recStart=Date.now();
+  shoot.classList.add('rec');$('timer').classList.add('on');$('tt').textContent='00:00';
+  tick=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);$('tt').textContent=`${pad(Math.floor(s/60))}:${pad(s%60)}`},250);
+  $('flip').disabled=true;$('thumb').disabled=true;setModesLocked(true);
+  if(navigator.vibrate)navigator.vibrate(15);
+}
+function stopRec(){
+  if(!rec)return;
+  rec.stop();clearInterval(tick);
+  shoot.classList.remove('rec');$('timer').classList.remove('on');
+  $('flip').disabled=false;setModesLocked(false);
+  if(navigator.vibrate)navigator.vibrate(15);
+}
+function setModesLocked(l){$('mPhoto').disabled=l;$('mVideo').disabled=l}
+
+function add(blob,kind,ext){
+  const it={blob,kind,ext,url:URL.createObjectURL(blob),name:`${kind==='photo'?'IMG':'MOV'}_${stamp()}.${ext}`};
+  items.push(it);cur=items.length-1;
+  const t=$('thumb');t.disabled=false;
+  t.querySelectorAll('img,video').forEach(n=>n.remove());
+  t.insertAdjacentHTML('afterbegin',kind==='photo'?`<img src="${it.url}" alt="">`:`<video src="${it.url}#t=0.1" muted playsinline preload="metadata"></video>`);
+  const c=$('cnt');c.textContent=items.length;c.classList.add('on');
+  toast(kind==='photo'?'撮影しました':'録画を保存しました');
+}
+
+/* gallery */
+function openGal(){if(!items.length)return;$('gal').classList.add('on');renderStrip();show(cur<0?items.length-1:cur)}
+function renderStrip(){
+  $('strip').innerHTML=items.map((it,i)=>`<button data-i="${i}" class="${i===cur?'on':''}">${it.kind==='photo'?`<img src="${it.url}" alt="">`:`<video src="${it.url}#t=0.1" muted playsinline preload="metadata"></video><em>動画</em>`}</button>`).join('');
+}
+function show(i){
+  cur=i;const it=items[i];if(!it)return;
+  $('view').innerHTML=it.kind==='photo'?`<img src="${it.url}" alt="">`:`<video src="${it.url}" controls playsinline></video>`;
+  $('gTitle').textContent=`${i+1} / ${items.length}`;
+  const d=$('gDown');d.href=it.url;d.download=it.name;
+  [...$('strip').children].forEach((b,j)=>b.classList.toggle('on',j===i));
+  const sel=$('strip').children[i];if(sel)sel.scrollIntoView({inline:'center',block:'nearest'});
+}
+async function share(list){
+  const files=list.map(it=>new File([it.blob],it.name,{type:it.blob.type}));
+  if(navigator.canShare&&navigator.canShare({files})){
+    try{await navigator.share({files});return}catch(e){if(e.name==='AbortError')return}
+  }
+  list.forEach((it,k)=>setTimeout(()=>{const a=document.createElement('a');a.href=it.url;a.download=it.name;document.body.appendChild(a);a.click();a.remove()},k*300));
+}
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)});
+$('gClose').onclick=()=>{$('gal').classList.remove('on');$('view').innerHTML=''};
+$('gShare').onclick=()=>items[cur]&&share([items[cur]]);
+$('gAll').onclick=()=>share(items);
+$('gDel').onclick=()=>{
+  const it=items[cur];if(!it)return;
+  URL.revokeObjectURL(it.url);items.splice(cur,1);
+  const t=$('thumb'),c=$('cnt');
+  t.querySelectorAll('img,video').forEach(n=>n.remove());
+  if(!items.length){cur=-1;c.classList.remove('on');t.disabled=true;$('gClose').onclick();return}
+  cur=Math.min(cur,items.length-1);c.textContent=items.length;
+  const last=items[items.length-1];
+  t.insertAdjacentHTML('afterbegin',last.kind==='photo'?`<img src="${last.url}" alt="">`:`<video src="${last.url}#t=0.1" muted playsinline preload="metadata"></video>`);
+  renderStrip();show(cur);
+};
+
+/* controls */
+function setMode(m){
+  mode=m;$('mPhoto').classList.toggle('on',m==='photo');$('mVideo').classList.toggle('on',m==='video');
+  shoot.classList.toggle('video',m==='video');$('micBtn').hidden=m!=='video';
+  shoot.setAttribute('aria-label',m==='photo'?'撮影':'録画');
+}
+$('mPhoto').onclick=()=>setMode('photo');
+$('mVideo').onclick=()=>setMode('video');
+shoot.onclick=()=>{if(mode==='photo')takePhoto();else rec?stopRec():startRec()};
+$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';start()};
+$('thumb').onclick=openGal;
+$('startBtn').onclick=start;
+$('micBtn').onclick=()=>{mic=!mic;const b=$('micBtn');b.textContent=mic?'音声あり':'音声なし';b.classList.toggle('on',mic);b.setAttribute('aria-pressed',mic)};
+$('gridBtn').onclick=()=>{grid=!grid;$('grid').classList.toggle('on',grid);$('gridBtn').classList.toggle('on',grid);$('gridBtn').setAttribute('aria-pressed',grid)};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('gal').classList.contains('on')){e.preventDefault();shoot.click()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(rec)stopRec()}else if(stream&&stream.getVideoTracks()[0]?.readyState==='ended')start()});
+let sx=null;$('stage').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+$('stage').addEventListener('touchend',e=>{if(sx==null||rec)return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>60)setMode(dx<0?'video':'photo');sx=null});
+}
+</script>
+</body>
+</html>
